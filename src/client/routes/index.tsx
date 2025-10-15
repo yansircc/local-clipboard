@@ -1,34 +1,44 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TodoError } from "@/client/components/todo/todo-error";
-import { TodoForm } from "@/client/components/todo/todo-form";
-import { TodoList } from "@/client/components/todo/todo-list";
-import { TodoLoading } from "@/client/components/todo/todo-loading";
-import { useTodoOperations } from "@/client/hooks/use-todo-operations";
+import { ClipboardError } from "@/client/components/clipboard/clipboard-error";
+import { ClipboardForm } from "@/client/components/clipboard/clipboard-form";
+import { ClipboardList } from "@/client/components/clipboard/clipboard-list";
+import { ClipboardLoading } from "@/client/components/clipboard/clipboard-loading";
+import { useClipboardOperations } from "@/client/hooks/use-clipboard-operations";
 import { cn, colors, layout, spacing, text } from "@/client/lib/design";
 import { apiClient } from "@/generated/rpc-client";
 
 export const Route = createFileRoute("/")({
-	// Load todos data before rendering the page
+	// Load clipboard data before rendering the page
 	loader: async () => {
-		const res = await apiClient.todo.$get();
+		const res = await apiClient.clipboard.$get();
 		if (!res.ok) {
-			throw new Error(`Failed to load todos: ${res.status}`);
+			throw new Error(`Failed to load clipboard items: ${res.status}`);
 		}
 		const data = await res.json();
-		return data.todos;
+		// Convert date strings back to Date objects for frontend compatibility
+		return data.items.map((item: any) => ({
+			...item,
+			createdAt: new Date(item.createdAt),
+			updatedAt: new Date(item.updatedAt),
+		}));
 	},
 	// Display while data is loading
-	pendingComponent: TodoLoading,
+	pendingComponent: ClipboardLoading,
 	// Display when error occurs
-	errorComponent: TodoError,
+	errorComponent: ClipboardError,
 	// Main component
 	component: HomePage,
 });
 
 function HomePage() {
-	const todos = Route.useLoaderData();
-	const { error, operations, createTodo, toggleTodo, deleteTodo } =
-		useTodoOperations();
+	const items = Route.useLoaderData();
+	const {
+		error,
+		operations,
+		createClipboard,
+		updateClipboard,
+		deleteClipboard,
+	} = useClipboardOperations();
 
 	return (
 		<div className={spacing.page}>
@@ -36,9 +46,12 @@ function HomePage() {
 				{/* Header and Create Form */}
 				<section>
 					<h1 className={cn(text.h1, colors.text.primary, "mb-8")}>
-						Todo (RPC)
+						Temporary Clipboard
 					</h1>
-					<TodoForm onSubmit={createTodo} isCreating={operations.creating} />
+					<ClipboardForm
+						onSubmit={createClipboard}
+						isCreating={operations.creating}
+					/>
 				</section>
 
 				{/* Error Display */}
@@ -50,11 +63,11 @@ function HomePage() {
 					</div>
 				)}
 
-				{/* Todos List */}
-				<TodoList
-					todos={todos}
-					onToggle={toggleTodo}
-					onDelete={deleteTodo}
+				{/* Clipboard List */}
+				<ClipboardList
+					items={items}
+					onUpdate={updateClipboard}
+					onDelete={deleteClipboard}
 					updatingIds={operations.updating}
 					deletingIds={operations.deleting}
 				/>
